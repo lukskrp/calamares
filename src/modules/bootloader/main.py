@@ -190,7 +190,7 @@ def get_kernel_params(uuid):
 
     if cryptdevice_params:
         kernel_params.extend(cryptdevice_params)
-    else:
+    elif not any(is_zfs_root(partition) for partition in partitions):
         kernel_params.append("root=UUID={!s}".format(uuid))
 
     if swap_uuid:
