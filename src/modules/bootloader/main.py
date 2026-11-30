@@ -876,8 +876,19 @@ def install_lamboot(efi_directory):
     Specification entries for the installed kernels. The command name can be
     overridden with the "lambootInstall" configuration key.
 
+    The kernel parameters come from get_kernel_params() through the target's
+    /etc/kernel/cmdline, which lamboot-install and its kernel hooks read first.
+    Without it, lamboot-install would fall back to /proc/cmdline, which in the
+    target environment is the live system's.
+
     :param efi_directory: the EFI system partition mount point in the target.
     """
+    installation_root_path = libcalamares.globalstorage.value("rootMountPoint")
+    kernel_config_path = os.path.join(installation_root_path, "etc", "kernel")
+    os.makedirs(kernel_config_path, exist_ok=True)
+    with open(os.path.join(kernel_config_path, "cmdline"), "w") as cmdline_file:
+        cmdline_file.write(" ".join(get_kernel_params(get_uuid())))
+
     lamboot_install = libcalamares.job.configuration.get(
         "lambootInstall", "lamboot-install")
 
