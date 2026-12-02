@@ -19,6 +19,7 @@
 
 #include "GlobalStorage.h"
 #include "JobQueue.h"
+#include "partition/PartitionQuery.h"
 #include "utils/Logger.h"
 #include "utils/NamedEnum.h"
 #include "utils/System.h"
@@ -85,6 +86,31 @@ namespace PartitionActions
 {
 
 void
+createEfiSystemPartition( PartitionCoreModule* core,
+                          Device* dev,
+                          qint64 firstSector,
+                          qint64 lastSector,
+                          const QString& mountPoint )
+{
+    Partition* efiPartition = KPMHelpers::createNewPartition( dev->partitionTable(),
+                                                              *dev,
+                                                              PartitionRole( PartitionRole::Primary ),
+                                                              FileSystem::Fat32,
+                                                              QString(),
+                                                              firstSector,
+                                                              lastSector,
+                                                              KPM_PARTITION_FLAG( None ) );
+    PartitionInfo::setFormat( efiPartition, true );
+    PartitionInfo::setMountPoint( efiPartition, mountPoint );
+    auto* gs = Calamares::JobQueue::instance()->globalStorage();
+    if ( gs->contains( "efiSystemPartitionName" ) )
+    {
+        efiPartition->setLabel( gs->value( "efiSystemPartitionName" ).toString() );
+    }
+    core->createPartition( dev, efiPartition, KPM_PARTITION_FLAG_ESP );
+}
+
+void
 doAutopartition( PartitionCoreModule* core, Device* dev, Choices::AutoPartitionOptions o )
 {
     Calamares::GlobalStorage* gs = Calamares::JobQueue::instance()->globalStorage();
@@ -141,21 +167,7 @@ doAutopartition( PartitionCoreModule* core, Device* dev, Choices::AutoPartitionO
         // at firstFreeSector, we need efiSectorCount sectors, numbered
         // firstFreeSector..firstFreeSector+efiSectorCount-1.
         qint64 lastSector = firstFreeSector + efiSectorCount - 1;
-        Partition* efiPartition = KPMHelpers::createNewPartition( dev->partitionTable(),
-                                                                  *dev,
-                                                                  PartitionRole( PartitionRole::Primary ),
-                                                                  FileSystem::Fat32,
-                                                                  QString(),
-                                                                  firstFreeSector,
-                                                                  lastSector,
-                                                                  KPM_PARTITION_FLAG( None ) );
-        PartitionInfo::setFormat( efiPartition, true );
-        PartitionInfo::setMountPoint( efiPartition, o.efiPartitionMountPoint );
-        if ( gs->contains( "efiSystemPartitionName" ) )
-        {
-            efiPartition->setLabel( gs->value( "efiSystemPartitionName" ).toString() );
-        }
-        core->createPartition( dev, efiPartition, KPM_PARTITION_FLAG_ESP );
+        createEfiSystemPartition( core, dev, firstFreeSector, lastSector, o.efiPartitionMountPoint );
         firstFreeSector = lastSector + 1;
 
         if ( createHybridBootloaderLayout )
@@ -246,10 +258,12 @@ doAutopartition( PartitionCoreModule* core, Device* dev, Choices::AutoPartitionO
 }
 
 void
-doReplacePartition( PartitionCoreModule* core, Device* dev, Partition* partition, Choices::ReplacePartitionOptions o )
+doReplacePartition( PartitionCoreModule* core,
+                    Device* dev,
+                    Partition* partition,
+                    Choices::ReplacePartitionOptions o,
+                    const std::optional< PartUtils::EfiPartitionRange >& efiPartition )
 {
-    qint64 firstSector, lastSector;
-
     cDebug() << "doReplacePartition for device" << partition->partitionPath();
 
     // Looking up the defaultFsType (which should name a filesystem type)
@@ -258,36 +272,37 @@ doReplacePartition( PartitionCoreModule* core, Device* dev, Partition* partition
     PartUtils::canonicalFilesystemName( o.defaultFsType, &type );
     core->partitionLayout().setDefaultFsType( type == FileSystem::Unknown ? FileSystem::Ext4 : type );
 
-    PartitionRole newRoles( partition->roles() );
-    if ( partition->roles().has( PartitionRole::Extended ) )
+    PartitionNode* parent = dev->partitionTable();
+    PartitionRole role( PartitionRole::Primary );
+    if ( Calamares::Partition::isPartitionFreeSpace( partition ) )
     {
-        newRoles = PartitionRole( PartitionRole::Primary );
-    }
-
-    if ( partition->roles().has( PartitionRole::Unallocated ) )
-    {
-        newRoles = PartitionRole( PartitionRole::Primary );
-        cWarning() << "selected partition is free space";
-        if ( partition->parent() )
+        auto* extended = dynamic_cast< Partition* >( partition->parent() );
+        if ( extended && extended->roles().has( PartitionRole::Extended ) )
         {
-            Partition* parent = dynamic_cast< Partition* >( partition->parent() );
-            if ( parent && parent->roles().has( PartitionRole::Extended ) )
-            {
-                newRoles = PartitionRole( PartitionRole::Logical );
-            }
+            parent = Calamares::Partition::findPartitionByPath( { dev }, extended->partitionPath() );
+            role = PartitionRole( PartitionRole::Logical );
         }
     }
 
-    // Save the first and last sector values as the partition will be deleted
-    firstSector = partition->firstSector();
-    lastSector = partition->lastSector();
-
-    if ( !partition->roles().has( PartitionRole::Unallocated ) )
+    qint64 firstSector = partition->firstSector();
+    const qint64 lastSector = partition->lastSector();
+    if ( !Calamares::Partition::isPartitionFreeSpace( partition ) )
     {
         core->deletePartition( dev, partition );
     }
 
-    core->layoutApply( dev, firstSector, lastSector, o.luksFsType, o.luksPassphrase );
+    if ( efiPartition )
+    {
+        const auto* gs = Calamares::JobQueue::instance()->globalStorage();
+        createEfiSystemPartition( core,
+                                  dev,
+                                  efiPartition->firstSector,
+                                  efiPartition->lastSector,
+                                  gs->value( "efiSystemPartition" ).toString() );
+        firstSector = efiPartition->lastSector + 1;
+    }
+
+    core->layoutApply( dev, firstSector, lastSector, o.luksFsType, o.luksPassphrase, parent, role );
 
     core->dumpQueue();
 }

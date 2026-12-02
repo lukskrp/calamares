@@ -63,6 +63,34 @@ using Calamares::Widgets::PrettyRadioButton;
 using InstallChoice = Config::InstallChoice;
 using SwapChoice = Config::SwapChoice;
 
+static qint64
+guidedInstallSpace( InstallChoice choice )
+{
+    const auto* gs = Calamares::JobQueue::instance()->globalStorage();
+    const auto requiredGiB = gs->value( "requiredStorageGiB" ).toDouble();
+    return Calamares::GiBtoBytes( requiredGiB + ( choice == InstallChoice::Alongside ? 2.1 : 0.5 ) );
+}
+
+static qint64
+minimumAlongsideSplit( const Partition* partition )
+{
+    return std::max( partition->fileSystem().minCapacity(), qRound64( partition->used() * 1.1 ) );
+}
+
+static qint64
+alongsideInstallSpace( qint64 sectorSize, bool createEfiPartition )
+{
+    const qint64 rootSpace = guidedInstallSpace( InstallChoice::Alongside );
+    if ( !createEfiPartition )
+    {
+        return rootSpace;
+    }
+    const qint64 sectors = Calamares::bytesToSectors( rootSpace, sectorSize )
+        + Calamares::bytesToSectors( PartUtils::efiFilesystemMinimumSize(), sectorSize );
+    const qint64 alignmentSlack = Calamares::MiBtoBytes( 1ULL );
+    return sectors * sectorSize + alignmentSlack;
+}
+
 /**
  * @brief ChoicePage::ChoicePage is the default constructor. Called on startup as part of
  *      the module loading code path.
@@ -636,17 +664,18 @@ ChoicePage::doAlongsideSetupSplitter( const QModelIndex& current, const QModelIn
         return;
     }
 
-    double requiredStorageGB
-        = Calamares::JobQueue::instance()->globalStorage()->value( "requiredStorageGiB" ).toDouble();
+    const qint64 minimum = minimumAlongsideSplit( part );
+    const qint64 maximum = part->capacity() - alongsideInstallSpace( part->sectorSize(), needsEfiSystemPartition() );
+    if ( minimum > maximum )
+    {
+        updateNextEnabled();
+        return;
+    }
 
-    qint64 requiredStorageB = Calamares::GiBtoBytes( requiredStorageGB + 0.1 + 2.0 );
+    m_afterPartitionSplitterWidget->setSplitPartition(
+        part->partitionPath(), minimum, maximum, qBound( minimum, part->capacity() / 2, maximum ) );
 
-    m_afterPartitionSplitterWidget->setSplitPartition( part->partitionPath(),
-                                                       qRound64( part->used() * 1.1 ),
-                                                       part->capacity() - requiredStorageB,
-                                                       part->capacity() / 2 );
-
-    if ( m_isEfi )
+    if ( m_isEfi && m_efiComboBox )
     {
         setupEfiSystemPartitionSelector();
     }
@@ -710,24 +739,24 @@ ChoicePage::onLeave()
          && ( m_config->installChoice() == InstallChoice::Alongside
               || m_config->installChoice() == InstallChoice::Replace ) )
     {
-        QList< Partition* > efiSystemPartitions = m_core->efiSystemPartitions();
-        if ( efiSystemPartitions.count() == 1 )
+        const QString mountPoint = gs->value( "efiSystemPartition" ).toString();
+        const auto candidates = m_core->efiSystemPartitions();
+        if ( candidates.isEmpty() )
         {
-            PartitionInfo::setMountPoint(
-                efiSystemPartitions.first(),
-                Calamares::JobQueue::instance()->globalStorage()->value( "efiSystemPartition" ).toString() );
+            cError() << "No suitable EFI system partition is available for the guided layout.";
+            return;
         }
-        else if ( efiSystemPartitions.count() > 1 && m_efiComboBox )
+        const auto path = m_efiComboBox ? m_efiComboBox->currentData().toString() : QString();
+        const auto match
+            = std::find_if( candidates.cbegin(),
+                            candidates.cend(),
+                            [ &path ]( const Partition* partition ) { return partition->partitionPath() == path; } );
+        auto* selected = match == candidates.cend() ? candidates.first() : *match;
+        if ( auto* previous = m_core->findPartitionByMountPoint( mountPoint ); previous && previous != selected )
         {
-            PartitionInfo::setMountPoint(
-                efiSystemPartitions.at( m_efiComboBox->currentIndex() ),
-                Calamares::JobQueue::instance()->globalStorage()->value( "efiSystemPartition" ).toString() );
+            PartitionInfo::setMountPoint( previous, QString() );
         }
-        else
-        {
-            cError() << "cannot set up EFI system partition.\nESP count:" << efiSystemPartitions.count()
-                     << "\nm_efiComboBox:" << m_efiComboBox;
-        }
+        PartitionInfo::setMountPoint( selected, mountPoint );
     }
     else  // installPath is then passed to the bootloader module for MBR setup
     {
@@ -766,36 +795,51 @@ ChoicePage::doAlongsideApply()
 
     QMutexLocker locker( &m_coreMutex );
 
-    QString path = m_beforePartitionBarsView->selectionModel()
-                       ->currentIndex()
-                       .data( PartitionModel::PartitionPathRole )
-                       .toString();
-
-    DeviceModel* dm = m_core->deviceModel();
-    for ( int i = 0; i < dm->rowCount(); ++i )
+    const auto path = m_beforePartitionBarsView->selectionModel()
+                          ->currentIndex()
+                          .data( PartitionModel::PartitionPathRole )
+                          .toString();
+    Device* dev = selectedDevice();
+    Partition* candidate = findPartitionByPath( { dev }, path );
+    if ( !canUsePartition( candidate, InstallChoice::Alongside, Logger::Once() ) )
     {
-        Device* dev = dm->deviceForIndex( dm->index( i ) );
-        Partition* candidate = findPartitionByPath( { dev }, path );
-        if ( candidate )
-        {
-            qint64 firstSector = candidate->firstSector();
-            qint64 oldLastSector = candidate->lastSector();
-            qint64 newLastSector
-                = firstSector + m_afterPartitionSplitterWidget->splitPartitionSize() / dev->logicalSize();
-
-            m_core->resizePartition( dev, candidate, firstSector, newLastSector );
-            m_core->layoutApply( dev,
-                                 newLastSector + 2,
-                                 oldLastSector,
-                                 m_config->luksFileSystemType(),
-                                 m_encryptWidget->passphrase(),
-                                 candidate->parent(),
-                                 candidate->roles() );
-            m_core->dumpQueue();
-
-            break;
-        }
+        return;
     }
+
+    const qint64 firstSector = candidate->firstSector();
+    const qint64 oldLastSector = candidate->lastSector();
+    const qint64 newLastSector
+        = firstSector + m_afterPartitionSplitterWidget->splitPartitionSize() / dev->logicalSize();
+    qint64 installFirstSector = newLastSector + 2;
+    const bool createEfiPartition = needsEfiSystemPartition();
+    const auto efiPartition = createEfiPartition
+        ? PartUtils::efiPartitionRange(
+              installFirstSector, oldLastSector, dev->logicalSize(), guidedInstallSpace( InstallChoice::Alongside ) )
+        : std::nullopt;
+    if ( createEfiPartition && !efiPartition )
+    {
+        return;
+    }
+
+    m_core->resizePartition( dev, candidate, firstSector, newLastSector );
+    if ( efiPartition )
+    {
+        const auto* gs = Calamares::JobQueue::instance()->globalStorage();
+        PartitionActions::createEfiSystemPartition( m_core,
+                                                    dev,
+                                                    efiPartition->firstSector,
+                                                    efiPartition->lastSector,
+                                                    gs->value( "efiSystemPartition" ).toString() );
+        installFirstSector = efiPartition->lastSector + 1;
+    }
+    m_core->layoutApply( dev,
+                         installFirstSector,
+                         oldLastSector,
+                         m_config->luksFileSystemType(),
+                         m_encryptWidget->passphrase(),
+                         candidate->parent(),
+                         candidate->roles() );
+    m_core->dumpQueue();
 }
 
 void
@@ -835,81 +879,63 @@ ChoicePage::doReplaceSelectedPartition( const QModelIndex& current )
                     m_core->revertDevice( selectedDevice() );
                 }
 
-                // if the partition is unallocated(free space), we don't replace it but create new one
-                // with the same first and last sector
                 Partition* selectedPartition
                     = static_cast< Partition* >( current.data( PartitionModel::PartitionPtrRole ).value< void* >() );
-                if ( isPartitionFreeSpace( selectedPartition ) )
+                if ( !selectedPartition )
                 {
-                    //NOTE: if the selected partition is free space, we don't deal with
-                    //      a separate /home partition at all because there's no existing
-                    //      rootfs to read it from.
-                    PartitionRole newRoles = PartitionRole( PartitionRole::Primary );
-                    PartitionNode* newParent = selectedDevice()->partitionTable();
-
-                    if ( selectedPartition->parent() )
-                    {
-                        Partition* parent = dynamic_cast< Partition* >( selectedPartition->parent() );
-                        if ( parent && parent->roles().has( PartitionRole::Extended ) )
-                        {
-                            newRoles = PartitionRole( PartitionRole::Logical );
-                            newParent = findPartitionByPath( { selectedDevice() }, parent->partitionPath() );
-                        }
-                    }
-
-                    m_core->layoutApply( selectedDevice(),
-                                         selectedPartition->firstSector(),
-                                         selectedPartition->lastSector(),
-                                         m_config->luksFileSystemType(),
-                                         m_encryptWidget->passphrase(),
-                                         newParent,
-                                         newRoles );
+                    return;
                 }
-                else
+                Device* device = selectedDevice();
+                const bool freeSpace = isPartitionFreeSpace( selectedPartition );
+                const QString partPath = current.data( PartitionModel::PartitionPathRole ).toString();
+                if ( !freeSpace )
                 {
-                    // We can't use the PartitionPtrRole because we need to make changes to the
-                    // main DeviceModel, not the immutable copy.
-                    QString partPath = current.data( PartitionModel::PartitionPathRole ).toString();
-                    selectedPartition = findPartitionByPath( { selectedDevice() }, partPath );
-                    if ( selectedPartition )
+                    selectedPartition = findPartitionByPath( { device }, partPath );
+                }
+                if ( !canUsePartition( selectedPartition, InstallChoice::Replace, Logger::Once() ) )
+                {
+                    return;
+                }
+
+                const bool createEfiPartition = needsEfiSystemPartition();
+                const auto efiPartition = createEfiPartition
+                    ? PartUtils::efiPartitionRange( selectedPartition->firstSector(),
+                                                    selectedPartition->lastSector(),
+                                                    device->logicalSize(),
+                                                    guidedInstallSpace( InstallChoice::Replace ) )
+                    : std::nullopt;
+                if ( createEfiPartition && !efiPartition )
+                {
+                    return;
+                }
+
+                if ( !freeSpace )
+                {
+                    for ( const OsproberEntry& osproberEntry : m_core->osproberEntries() )
                     {
-                        // Find out is the selected partition has a rootfs. If yes, then make the
-                        // m_reuseHomeCheckBox visible and set its text to something meaningful.
-                        homePartitionPath->clear();
-                        for ( const OsproberEntry& osproberEntry : m_core->osproberEntries() )
+                        if ( osproberEntry.path == partPath )
                         {
-                            if ( osproberEntry.path == partPath )
-                            {
-                                *homePartitionPath = osproberEntry.homePath;
-                            }
-                        }
-                        if ( homePartitionPath->isEmpty() )
-                        {
-                            doReuseHomePartition = false;
-                        }
-
-                        Calamares::GlobalStorage* gs = Calamares::JobQueue::instance()->globalStorage();
-
-                        PartitionActions::doReplacePartition( m_core,
-                                                              selectedDevice(),
-                                                              selectedPartition,
-                                                              { gs->value( "defaultPartitionType" ).toString(),
-                                                                m_config->replaceModeFilesystem(),
-                                                                m_config->luksFileSystemType(),
-                                                                m_encryptWidget->passphrase() } );
-                        Partition* homePartition = findPartitionByPath( { selectedDevice() }, *homePartitionPath );
-
-                        if ( homePartition && doReuseHomePartition )
-                        {
-                            PartitionInfo::setMountPoint( homePartition, "/home" );
-                            gs->insert( "reuseHome", true );
-                        }
-                        else
-                        {
-                            gs->insert( "reuseHome", false );
+                            *homePartitionPath = osproberEntry.homePath;
                         }
                     }
                 }
+
+                auto* gs = Calamares::JobQueue::instance()->globalStorage();
+                PartitionActions::doReplacePartition( m_core,
+                                                      device,
+                                                      selectedPartition,
+                                                      { gs->value( "defaultPartitionType" ).toString(),
+                                                        m_config->replaceModeFilesystem(),
+                                                        m_config->luksFileSystemType(),
+                                                        m_encryptWidget->passphrase() },
+                                                      efiPartition );
+                auto* homePartition
+                    = homePartitionPath->isEmpty() ? nullptr : findPartitionByPath( { device }, *homePartitionPath );
+                if ( homePartition && doReuseHomePartition )
+                {
+                    PartitionInfo::setMountPoint( homePartition, "/home" );
+                }
+                gs->insert( "reuseHome", homePartition && doReuseHomePartition );
             },
             m_reuseHomeCheckBox->isChecked() ),
         [ this, homePartitionPath ]
@@ -923,7 +949,7 @@ ChoicePage::doReplaceSelectedPartition( const QModelIndex& current )
             }
             delete homePartitionPath;
 
-            if ( m_isEfi )
+            if ( m_isEfi && m_efiComboBox )
             {
                 setupEfiSystemPartitionSelector();
             }
@@ -1085,8 +1111,7 @@ ChoicePage::updateActionChoicePreview( InstallChoice choice )
                  {
                      Q_UNUSED( path )
                      sizeLabel->setText(
-                         tr( "%1 will be shrunk to %2MiB and a new "
-                             "%3MiB partition will be created for %4.",
+                         tr( "%1 will be shrunk to %2 MiB, leaving %3 MiB for the %4 installation.",
                              "@info, %1 is partition name, %4 is product name" )
                              .arg( m_beforePartitionBarsView->selectionModel()->currentIndex().data().toString() )
                              .arg( Calamares::BytesToMiB( size ) )
@@ -1097,10 +1122,11 @@ ChoicePage::updateActionChoicePreview( InstallChoice choice )
         m_previewAfterFrame->show();
         m_previewAfterLabel->show();
 
-        SelectionFilter filter = []( const QModelIndex& index )
+        SelectionFilter filter = [ this ]( const QModelIndex& index )
         {
-            return PartUtils::canBeResized(
+            return canUsePartition(
                 static_cast< Partition* >( index.data( PartitionModel::PartitionPtrRole ).value< void* >() ),
+                InstallChoice::Alongside,
                 Logger::Once() );
         };
         m_beforePartitionBarsView->setSelectionFilter( filter );
@@ -1154,10 +1180,11 @@ ChoicePage::updateActionChoicePreview( InstallChoice choice )
         }
         else
         {
-            SelectionFilter filter = []( const QModelIndex& index )
+            SelectionFilter filter = [ this ]( const QModelIndex& index )
             {
-                return PartUtils::canBeReplaced(
+                return canUsePartition(
                     static_cast< Partition* >( index.data( PartitionModel::PartitionPtrRole ).value< void* >() ),
+                    InstallChoice::Replace,
                     Logger::Once() );
             };
             m_beforePartitionBarsView->setSelectionFilter( filter );
@@ -1192,6 +1219,10 @@ ChoicePage::updateActionChoicePreview( InstallChoice choice )
         m_efiLabel->setBuddy( m_efiComboBox );
         m_efiComboBox->hide();
         efiLayout->addStretch();
+        if ( m_beforePartitionBarsView->selectionModel()->currentIndex().isValid() )
+        {
+            setupEfiSystemPartitionSelector();
+        }
     }
 
     // Also handle selection behavior on beforeFrame.
@@ -1219,19 +1250,16 @@ ChoicePage::setupEfiSystemPartitionSelector()
 {
     Q_ASSERT( m_isEfi );
 
-    // Only the already existing ones:
-    QList< Partition* > efiSystemPartitions = m_core->efiSystemPartitions();
-
-    if ( efiSystemPartitions.count() == 0 )  //should never happen
+    const auto efiSystemPartitions = m_core->efiSystemPartitions();
+    const auto previousPath = m_efiComboBox->currentData().toString();
+    m_efiComboBox->clear();
+    m_efiComboBox->hide();
+    if ( efiSystemPartitions.isEmpty()
+         || ( efiSystemPartitions.size() == 1 && Calamares::Partition::isPartitionNew( efiSystemPartitions.first() ) ) )
     {
-        m_efiLabel->setText( tr( "An EFI system partition cannot be found anywhere "
-                                 "on this system. Please go back and use manual "
-                                 "partitioning to set up %1.",
-                                 "@info, %1 is product name" )
-                                 .arg( Calamares::Branding::instance()->shortProductName() ) );
-        updateNextEnabled();
+        m_efiLabel->setText( tr( "A new EFI system partition will be created on the selected device.", "@info" ) );
     }
-    else if ( efiSystemPartitions.count() == 1 )  //probably most usual situation
+    else if ( efiSystemPartitions.count() == 1 )
     {
         m_efiLabel->setText( tr( "The EFI system partition at %1 will be used for "
                                  "starting %2.",
@@ -1243,18 +1271,69 @@ ChoicePage::setupEfiSystemPartitionSelector()
     {
         m_efiComboBox->show();
         m_efiLabel->setText( tr( "EFI system partition:", "@label" ) );
-        for ( int i = 0; i < efiSystemPartitions.count(); ++i )
+        int preferredIndex = 0;
+        const auto devicePath = selectedDevice()->deviceNode();
+        for ( const auto* efiPartition : efiSystemPartitions )
         {
-            Partition* efiPartition = efiSystemPartitions.at( i );
-            m_efiComboBox->addItem( efiPartition->partitionPath(), i );
-
-            // We pick an ESP on the currently selected device, if possible
-            if ( efiPartition->devicePath() == selectedDevice()->deviceNode() && efiPartition->number() == 1 )
+            const QString path = efiPartition->partitionPath();
+            m_efiComboBox->addItem( path, path );
+            if ( efiPartition->devicePath() == devicePath && efiPartition->number() == 1 )
             {
-                m_efiComboBox->setCurrentIndex( i );
+                preferredIndex = m_efiComboBox->count() - 1;
             }
         }
+        const int previousIndex = m_efiComboBox->findData( previousPath );
+        m_efiComboBox->setCurrentIndex( previousIndex >= 0 ? previousIndex : preferredIndex );
     }
+}
+
+bool
+ChoicePage::needsEfiSystemPartition() const
+{
+    return m_isEfi && m_core->efiSystemPartitions().isEmpty();
+}
+
+bool
+ChoicePage::canUsePartition( Partition* partition, InstallChoice choice, const Logger::Once& log ) const
+{
+    if ( !partition
+         || ( m_isEfi && partition->fileSystem().type() == FileSystem::Fat32
+              && PartUtils::isEfiBootable( partition ) ) )
+    {
+        return false;
+    }
+
+    const bool alongside = choice == InstallChoice::Alongside;
+    if ( alongside ? !PartUtils::canBeResized( partition, log ) : !PartUtils::canBeReplaced( partition, log ) )
+    {
+        return false;
+    }
+
+    const bool createEfiPartition = needsEfiSystemPartition();
+    const qint64 sectorSize = partition->sectorSize();
+    if ( alongside
+         && minimumAlongsideSplit( partition )
+             > partition->capacity() - alongsideInstallSpace( sectorSize, createEfiPartition ) )
+    {
+        return false;
+    }
+    if ( !createEfiPartition )
+    {
+        return true;
+    }
+
+    const auto* table = dynamic_cast< const PartitionTable* >( partition->parent() );
+    const int extraPrimaries = alongside || isPartitionFreeSpace( partition ) ? 2 : 1;
+    if ( !table || ( table->type() != PartitionTable::gpt && table->type() != PartitionTable::msdos )
+         || table->maxPrimaries() - table->numPrimaries() < extraPrimaries )
+    {
+        return false;
+    }
+
+    return alongside
+        || PartUtils::efiPartitionRange(
+               partition->firstSector(), partition->lastSector(), sectorSize, guidedInstallSpace( choice ) )
+               .has_value();
 }
 
 static inline void
@@ -1349,19 +1428,21 @@ ChoicePage::setupActions()
         matchTableType = m_config->acceptPartitionTableType( tableType );
     }
 
-    for ( auto it = PartitionIterator::begin( currentDevice ); it != PartitionIterator::end( currentDevice ); ++it )
+    for ( auto candidate = PartitionIterator::begin( currentDevice );
+          candidate != PartitionIterator::end( currentDevice );
+          ++candidate )
     {
-        if ( PartUtils::canBeResized( *it, o ) )
+        if ( canUsePartition( *candidate, InstallChoice::Alongside, o ) )
         {
-            cDebug() << Logger::SubEntry << "contains resizable" << it;
+            cDebug() << Logger::SubEntry << "contains resizable" << candidate;
             atLeastOneCanBeResized = true;
         }
-        if ( PartUtils::canBeReplaced( *it, o ) )
+        if ( canUsePartition( *candidate, InstallChoice::Replace, o ) )
         {
-            cDebug() << Logger::SubEntry << "contains replaceable" << it;
+            cDebug() << Logger::SubEntry << "contains replaceable" << candidate;
             atLeastOneCanBeReplaced = true;
         }
-        if ( ( *it )->isMounted() )
+        if ( ( *candidate )->isMounted() )
         {
             atLeastOneIsMounted = true;
         }
@@ -1428,17 +1509,6 @@ ChoicePage::setupActions()
         cDebug() << "No partitions ("
                  << "any-mounted?" << atLeastOneIsMounted << "is-raid?" << isInactiveRAID << ") for erase-action.";
         force_uncheck( m_grp, m_eraseButton );
-    }
-
-    bool isEfi = PartUtils::isEfiSystem();
-    bool efiSystemPartitionFound = !m_core->efiSystemPartitions().isEmpty();
-
-    if ( isEfi && !efiSystemPartitionFound )
-    {
-        cWarning() << "System is EFI but there's no EFI system partition, "
-                      "DISABLING alongside and replace features.";
-        m_alongsideButton->hide();
-        m_replaceButton->hide();
     }
 
     if ( tableType != PartitionTable::unknownTableType && !matchTableType )
@@ -1526,15 +1596,15 @@ ChoicePage::calculateNextEnabled() const
         break;
     }
 
-    if ( m_isEfi
-         && ( m_config->installChoice() == InstallChoice::Alongside
-              || m_config->installChoice() == InstallChoice::Replace ) )
+    if ( m_config->installChoice() == InstallChoice::Replace
+         && ( !m_core->hasRootMountPoint() || needsEfiSystemPartition() ) )
     {
-        if ( m_core->efiSystemPartitions().count() == 0 )
-        {
-            cDebug() << "No EFI partition for alongside or replace";
-            return false;
-        }
+        return false;
+    }
+    if ( m_config->installChoice() == InstallChoice::Alongside
+         && ( !m_afterPartitionSplitterWidget || m_afterPartitionSplitterWidget->newPartitionSize() < 0 ) )
+    {
+        return false;
     }
 
     // You can have an invisible encryption checkbox, which is

@@ -22,6 +22,10 @@ public:
     ~CreateLayoutsTests() override = default;
 
 private Q_SLOTS:
+    void testUsableEfiSystemPartition_data();
+    void testUsableEfiSystemPartition();
+    void testNewEfiPartitionRange_data();
+    void testNewEfiPartitionRange();
     void testFixedSizePartition();
     void testPercentSizePartition();
     void testMixedSizePartition();

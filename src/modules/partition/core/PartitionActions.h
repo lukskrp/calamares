@@ -11,6 +11,7 @@
 #define PARTITIONACTIONS_H
 
 #include "Config.h"
+#include "core/PartUtils.h"
 
 #include <QSet>
 #include <QString>
@@ -78,18 +79,34 @@ struct AutoPartitionOptions : ReplacePartitionOptions
 void doAutopartition( PartitionCoreModule* core, Device* dev, Choices::AutoPartitionOptions options );
 
 /**
+ * @brief Creates an EFI partition
+ * @param core a pointer to the PartitionCoreModule instance
+ * @param dev the device for the partition.
+ * @param firstSector the starting sector of the new
+ * @param lastSector the ending sector of the new
+ * @param mountpoint the mount point for the new partition
+ */
+ void createEfiSystemPartition( PartitionCoreModule* core,
+                               Device* dev,
+                               qint64 firstSector,
+                               qint64 lastSector,
+                               const QString& mountPoint );
+
+/**
  * @brief doReplacePartition sets up replace-partitioning with the given partition.
  * @param core a pointer to the PartitionCoreModule instance.
  * @param dev a pointer to the Device on which to replace a partition.
  * @param partition a pointer to the Partition to be replaced.
  * @param options settings for partitioning (not all fields apply)
+ * @param efiPartition a new efiPartition to use when the existing partition is too small
  *
  * @note this function also takes care of requesting PCM to delete the partition.
  */
 void doReplacePartition( PartitionCoreModule* core,
                          Device* dev,
                          Partition* partition,
-                         Choices::ReplacePartitionOptions options );
+                         Choices::ReplacePartitionOptions options,
+                         const std::optional< PartUtils::EfiPartitionRange >& efiPartition );
 }  // namespace PartitionActions
 
 #endif  // PARTITIONACTIONS_H

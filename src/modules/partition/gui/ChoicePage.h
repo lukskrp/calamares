@@ -45,6 +45,12 @@ class PartitionLabelsView;
 class PartitionCoreModule;
 
 class Device;
+class Partition;
+
+namespace Logger
+{
+class Once;
+}
 
 using SwapChoiceSet = Config::SwapChoiceSet;
 
@@ -130,6 +136,8 @@ private:
     bool shouldShowEncryptWidget( Config::InstallChoice choice ) const;
     void setupActions();
     OsproberEntryList getOsproberEntriesForDevice( Device* device ) const;
+    bool needsEfiSystemPartition() const;
+    bool canUsePartition( Partition* partition, Config::InstallChoice choice, const Logger::Once& log ) const;
     void doAlongsideApply();
     void setupEfiSystemPartitionSelector();
 

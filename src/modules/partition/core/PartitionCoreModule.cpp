@@ -831,11 +831,12 @@ PartitionCoreModule::scanForEfiSystemPartitions()
         devices.append( device );
     }
 
-    QList< Partition* > efiSystemPartitions = Calamares::Partition::findPartitions( devices, PartUtils::isEfiBootable );
+    QList< Partition* > efiSystemPartitions
+        = Calamares::Partition::findPartitions( devices, PartUtils::isUsableEfiSystemPartition );
 
     if ( efiSystemPartitions.isEmpty() )
     {
-        cWarning() << "system is EFI but no EFI system partitions found.";
+        cWarning() << "System is EFI but no suitable EFI system partition was found.";
     }
     else if ( wasEmpty )
     {

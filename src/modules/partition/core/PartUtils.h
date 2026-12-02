@@ -22,6 +22,8 @@
 // Qt
 #include <QString>
 
+#include <optional>
+
 class DeviceModel;
 class Partition;
 namespace Logger
@@ -104,6 +106,20 @@ bool isEfiFilesystemRecommendedSize( const Partition* candidate );
  * Checks for filesystem size (32MiB at least, see efi.minimumSize).
  */
 bool isEfiFilesystemMinimumSize( const Partition* candidate );
+
+/**
+ * @brief Checks if the @p candidate is suitable as an EFI partition
+ */
+ bool isUsableEfiSystemPartition( const Partition* candidate );
+
+struct EfiPartitionRange
+{
+    qint64 firstSector;
+    qint64 lastSector;
+};
+
+std::optional< EfiPartitionRange >
+efiPartitionRange( qint64 firstSector, qint64 lastSector, qint64 sectorSize, qint64 requiredStorageB );
 
 /** @brief Returns the minimum size of an EFI boot partition in bytes.
  *

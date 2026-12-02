@@ -20,6 +20,7 @@
 #include "partition/Mount.h"
 #include "partition/PartitionIterator.h"
 #include "partition/PartitionQuery.h"
+#include "partition/PartitionSize.h"
 #include "utils/Logger.h"
 #include "utils/RAII.h"
 #include "utils/System.h"
@@ -521,6 +522,33 @@ isEfiBootable( const Partition* candidate )
     // In KPMCore4, the flags are remapped, and the ESP flag is the same as Boot.
     static_assert( KPM_PARTITION_FLAG_ESP == KPM_PARTITION_FLAG( Boot ), "KPMCore API enum changed" );
     return flags.testFlag( KPM_PARTITION_FLAG_ESP );
+}
+
+bool
+isUsableEfiSystemPartition( const Partition* candidate )
+{
+    return isEfiBootable( candidate ) && isEfiFilesystemSuitableType( candidate )
+        && isEfiFilesystemMinimumSize( candidate );
+}
+
+std::optional< EfiPartitionRange >
+efiPartitionRange( qint64 firstSector, qint64 lastSector, qint64 sectorSize, qint64 requiredStorageB )
+{
+    if ( firstSector > lastSector )
+    {
+        return std::nullopt;
+    }
+    firstSector = Calamares::Partition::alignStartSectorTo4K( sectorSize, firstSector );
+    const qint64 availableSectors
+        = lastSector - firstSector + 1 - Calamares::bytesToSectors( requiredStorageB, sectorSize );
+    const qint64 minimumSectors = Calamares::bytesToSectors( efiFilesystemMinimumSize(), sectorSize );
+    if ( availableSectors < minimumSectors )
+    {
+        return std::nullopt;
+    }
+    const qint64 recommendedSectors = Calamares::bytesToSectors( efiFilesystemRecommendedSize(), sectorSize );
+    const qint64 sectors = availableSectors >= recommendedSectors ? recommendedSectors : minimumSectors;
+    return EfiPartitionRange { firstSector, firstSector + sectors - 1 };
 }
 
 QString
