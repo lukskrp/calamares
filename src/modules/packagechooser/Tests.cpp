@@ -21,6 +21,7 @@
 
 #include "utils/Logger.h"
 
+#include <QLabel>
 #include <QListView>
 #include <QtTest/QtTest>
 
@@ -228,7 +229,7 @@ PackageChooserTests::testExclusiveAndAvailability()
     PackageItem vlcItem( makeItem( "vlc", true, true ) );
     QCOMPARE( vlcItem.exclusiveGroup, QStringLiteral( "player" ) );
     QVERIFY( vlcItem.notGtkOnly );
-    QVERIFY( vlcItem.available );
+    QVERIFY( vlcItem.isAvailable() );
 
     PackageListModel model( nullptr );
     model.setCheckable( true );
@@ -343,4 +344,88 @@ PackageChooserTests::testPageBehaviour()
     QVERIFY( list->currentIndex().row() != 3 );
     QTest::keyClick( list, Qt::Key_Space );
     QVERIFY( !model.isChecked( 3 ) );
+
+    // TulsiOS addition: items without a screenshot hide the screenshot
+    // pane entirely (no generic no-selection image).
+    auto* shotLabel = page.findChild< QLabel* >( QStringLiteral( "productScreenshot" ) );
+    QVERIFY( shotLabel );
+    QVERIFY( shotLabel->isHidden() );
+
+    // With a real screenshot, the pane shows it.
+    QVariantMap shotMap;
+    shotMap.insert( "id", "shot" );
+    shotMap.insert( "name", "Shot" );
+    shotMap.insert( "screenshot", ":/images/calamares.png" );
+    PackageListModel shotModel( nullptr );
+    shotModel.addPackage( PackageItem( shotMap ) );
+    PackageChooserPage shotPage( PackageChooserMode::Required );
+    shotPage.setModel( &shotModel );
+    shotPage.show();
+    shotPage.setSelection( shotModel.index( 0, 0 ) );
+    auto* shotLabel2 = shotPage.findChild< QLabel* >( QStringLiteral( "productScreenshot" ) );
+    QVERIFY( shotLabel2 );
+    QVERIFY( !shotLabel2->isHidden() );
+    QVERIFY( !shotLabel2->pixmap().isNull() );
+}
+
+void
+PackageChooserTests::testCacheAvailability()
+{
+    // TulsiOS addition: cache-availability state on the model --
+    // disabled + struck through + tooltip reason, and its precedence
+    // over the GTK-only guard (and the per-item config override).
+    auto makeItem = []( const QString& id, bool notGtkOnly, const QString& customReason ) {
+        QVariantMap m;
+        m.insert( "id", id );
+        m.insert( "name", id.toUpper() );
+        if ( notGtkOnly )
+        {
+            m.insert( "not-gtk-only", true );
+        }
+        if ( !customReason.isEmpty() )
+        {
+            m.insert( "unavailable-reason", customReason );
+        }
+        return m;
+    };
+
+    PackageListModel model( nullptr );
+    model.setCheckable( true );
+    model.addPackage( PackageItem( makeItem( "vlc", true, "custom gone" ) ) );
+    model.addPackage( PackageItem( makeItem( "gimp", false, QString() ) ) );
+    const QModelIndex vlc = model.index( 0, 0 );
+    const QModelIndex gimp = model.index( 1, 0 );
+
+    // Cache says no: disabled, struck through, custom tooltip wins.
+    model.setCacheAvailable( 0, false, "default gone" );
+    QVERIFY( !model.isAvailable( 0 ) );
+    QVERIFY( !model.isCacheAvailable( 0 ) );
+    QVERIFY( !( model.flags( vlc ) & Qt::ItemIsEnabled ) );
+    QCOMPARE( model.data( vlc, Qt::ToolTipRole ).toString(), QStringLiteral( "custom gone" ) );
+    QVERIFY( model.data( vlc, Qt::FontRole ).value< QFont >().strikeOut() );
+    QVERIFY( !model.setChecked( 0, true ) );
+
+    // GTK-only on top: still unavailable, cache reason still shown.
+    model.setNotGtkOnlyAvailable( false, "gtk gone" );
+    QCOMPARE( model.data( vlc, Qt::ToolTipRole ).toString(), QStringLiteral( "custom gone" ) );
+
+    // Cache back, GTK-only still on: gtk reason, no strikeout, still off.
+    model.setCacheAvailable( 0, true );
+    QVERIFY( !model.isAvailable( 0 ) );
+    QCOMPARE( model.data( vlc, Qt::ToolTipRole ).toString(), QStringLiteral( "gtk gone" ) );
+    QVERIFY( !model.data( vlc, Qt::FontRole ).value< QFont >().strikeOut() );
+    QVERIFY( !model.setChecked( 0, true ) );
+
+    // Both guards off: checkable again.
+    model.setNotGtkOnlyAvailable( true );
+    QVERIFY( model.isAvailable( 0 ) );
+    QVERIFY( model.data( vlc, Qt::ToolTipRole ).isNull() );
+    QVERIFY( model.setChecked( 0, true ) );
+    QCOMPARE( model.checkedPackageIds(), QStringList { "vlc" } );
+
+    // Without a config override, the page-supplied reason is the tooltip.
+    model.setCacheAvailable( 1, false, "default gone" );
+    QVERIFY( !model.isAvailable( 1 ) );
+    QCOMPARE( model.data( gimp, Qt::ToolTipRole ).toString(), QStringLiteral( "default gone" ) );
+    QVERIFY( model.data( gimp, Qt::FontRole ).value< QFont >().strikeOut() );
 }

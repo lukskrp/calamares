@@ -94,6 +94,7 @@ PackageItem::PackageItem( const QVariantMap& item_map )
     , icon( loadIcon( Calamares::getString( item_map, "icon" ) ) )
     , exclusiveGroup( Calamares::getString( item_map, "exclusive-group" ) )
     , notGtkOnly( item_map.value( "not-gtk-only", false ).toBool() )
+    , unavailableReasonText( Calamares::Locale::TranslatedString( item_map, "unavailable-reason" ) )
     , packageNames( Calamares::getStringList( item_map, "packages" ) )
     , netinstallData( getSubMap( item_map, "netinstall" ) )
 {
@@ -227,6 +228,32 @@ PackageListModel::data( const QModelIndex& index, int role ) const
     {
         return m_checkable ? QVariant( m_packages[ row ].checked ? Qt::Checked : Qt::Unchecked ) : QVariant();
     }
+    else if ( role == Qt::ToolTipRole )
+    {
+        // TulsiOS addition: why an unavailable item cannot be picked.
+        const auto& item = m_packages[ row ];
+        if ( !item.isAvailable() )
+        {
+            if ( !item.cacheAvailable )
+            {
+                return item.unavailableReasonText.isEmpty() ? item.cacheUnavailableReason
+                                                            : item.unavailableReasonText.get();
+            }
+            return item.gtkUnavailableReason;
+        }
+        return QVariant();
+    }
+    else if ( role == Qt::FontRole )
+    {
+        // TulsiOS addition: struck through while cache-unavailable.
+        if ( !m_packages[ row ].cacheAvailable )
+        {
+            QFont f;
+            f.setStrikeOut( true );
+            return f;
+        }
+        return QVariant();
+    }
 
     return QVariant();
 }
@@ -249,7 +276,7 @@ PackageListModel::flags( const QModelIndex& index ) const
         return Qt::NoItemFlags;
     }
     Qt::ItemFlags f = QAbstractListModel::flags( index );
-    if ( !m_packages[ index.row() ].available )
+    if ( !m_packages[ index.row() ].isAvailable() )
     {
         f &= ~Qt::ItemIsEnabled;
     }
@@ -268,7 +295,7 @@ PackageListModel::setChecked( int row, bool checked )
         return false;
     }
     auto& item = m_packages[ row ];
-    if ( !item.available || item.checked == checked )
+    if ( !item.isAvailable() || item.checked == checked )
     {
         return false;
     }
@@ -300,7 +327,7 @@ PackageListModel::hasCheckedSelection() const
 {
     for ( const auto& p : m_packages )
     {
-        if ( p.checked && p.available )
+        if ( p.checked && p.isAvailable() )
         {
             return true;
         }
@@ -314,7 +341,7 @@ PackageListModel::checkedPackageIds() const
     QStringList ids;
     for ( const auto& p : m_packages )
     {
-        if ( p.checked && p.available && !p.id.isEmpty() )
+        if ( p.checked && p.isAvailable() && !p.id.isEmpty() )
         {
             ids.append( p.id );
         }
@@ -323,26 +350,63 @@ PackageListModel::checkedPackageIds() const
 }
 
 void
-PackageListModel::setNotGtkOnlyAvailable( bool available )
+PackageListModel::setNotGtkOnlyAvailable( bool available, const QString& reason )
 {
     for ( int r = 0; r < m_packages.count(); ++r )
     {
         auto& p = m_packages[ r ];
-        if ( !p.notGtkOnly || p.available == available )
+        if ( !p.notGtkOnly )
         {
             continue;
         }
-        p.available = available;
+        const bool wasAvailable = p.isAvailable();
+        const bool changed = p.gtkAvailable != available || ( !available && p.gtkUnavailableReason != reason );
+        if ( !changed )
+        {
+            continue;
+        }
+        p.gtkAvailable = available;
+        p.gtkUnavailableReason = available ? QString() : reason;
         if ( !available )
         {
             p.checked = false;
         }
-        emit dataChanged( index( r, 0 ), index( r, 0 ) );
+        if ( wasAvailable != p.isAvailable() || !available )
+        {
+            emit dataChanged( index( r, 0 ), index( r, 0 ) );
+        }
     }
 }
 
 bool
 PackageListModel::isAvailable( int row ) const
 {
-    return row >= 0 && row < m_packages.count() && m_packages[ row ].available;
+    return row >= 0 && row < m_packages.count() && m_packages[ row ].isAvailable();
+}
+
+void
+PackageListModel::setCacheAvailable( int row, bool available, const QString& reason )
+{
+    if ( row < 0 || row >= m_packages.count() )
+    {
+        return;
+    }
+    auto& p = m_packages[ row ];
+    if ( p.cacheAvailable == available && ( available || p.cacheUnavailableReason == reason ) )
+    {
+        return;
+    }
+    p.cacheAvailable = available;
+    p.cacheUnavailableReason = available ? QString() : reason;
+    if ( !available )
+    {
+        p.checked = false;
+    }
+    emit dataChanged( index( row, 0 ), index( row, 0 ) );
+}
+
+bool
+PackageListModel::isCacheAvailable( int row ) const
+{
+    return row >= 0 && row < m_packages.count() && m_packages[ row ].cacheAvailable;
 }

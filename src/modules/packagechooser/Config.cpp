@@ -367,4 +367,19 @@ Config::setConfigurationMap( const QVariantMap& configurationMap )
             m_stepName = new Calamares::Locale::TranslatedString( labels, "step" );
         }
     }
+
+    // TulsiOS addition: optional cache-availability probing for this page.
+    //   availability:
+    //       caches: [ "https://cache.example/one", "https://cache.example/two" ]
+    //       manifests: "tulsios/extra-closures"
+    // `manifests` names a directory under an XDG_DATA_DIRS entry holding
+    // one <item-id>.txt per item, listing /nix/store paths; the page
+    // checks each path's narinfo in the caches (see PackageChooserPage).
+    bool avail_ok = false;
+    auto avail = Calamares::getSubMap( configurationMap, "availability", avail_ok );
+    if ( avail_ok )
+    {
+        m_availabilityCaches = Calamares::getStringList( avail, "caches" );
+        m_availabilityManifests = Calamares::getString( avail, "manifests" );
+    }
 }

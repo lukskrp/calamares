@@ -14,7 +14,12 @@
 #include "PackageModel.h"
 
 #include <QAbstractItemModel>
+#include <QHash>
 #include <QWidget>
+
+class QNetworkAccessManager;
+class QNetworkReply;
+class QTimer;
 
 namespace Ui
 {
@@ -44,6 +49,24 @@ public:
      * (tests) it leaves availability alone.
      */
     void applyToolkitGuard();
+
+    /** @brief Sets the cache-availability probing config (TulsiOS addition)
+     *
+     * Called by the view step from the module configuration's
+     * *availability* section: narinfo base URLs and the manifests
+     * subdirectory (under an XDG_DATA_DIRS entry) holding one
+     * <item-id>.txt of /nix/store paths per item.
+     */
+    void setAvailabilityConfig( const QStringList& caches, const QString& manifests );
+
+    /** @brief Probes the caches for every item's manifest paths (async)
+     *
+     * TulsiOS addition: items whose paths are in no configured cache
+     * become unavailable (greyed out, struck through, tooltip says
+     * why) instead of failing the whole installation later. Items
+     * stay available while the probe runs; called on every activation.
+     */
+    void applyAvailabilityGuard();
     /// @brief Is anything selected?
     bool hasSelection() const;
     /** @brief Get the list of selected ids
@@ -63,9 +86,23 @@ private:
     Ui::PackageChooserPage* ui;
     PackageItem m_introduction;
     PackageChooserMode m_mode;
+    QStringList m_availabilityCaches;
+    QString m_availabilityManifests;
+    QNetworkAccessManager* m_availNam = nullptr;
+    QTimer* m_availTimer = nullptr;
+    QHash< QNetworkReply*, QString > m_availReplyHash;
+    QHash< QString, int > m_availHashPending;
+    QHash< QString, bool > m_availHashFound;
+    QHash< QString, QList< int > > m_availHashRows;
+    QHash< int, int > m_availItemPending;
+    QHash< int, bool > m_availItemMissing;
 
     /// @brief The list model as a PackageListModel, or nullptr
     PackageListModel* packageModel() const;
+    /// @brief Show pixmap in the screenshot pane, or hide it when null
+    void showScreenshot( const QPixmap& pixmap );
+    void onAvailabilityReply();
+    void finishAvailabilityItem( int row );
     bool isMultiple() const
     {
         return m_mode == PackageChooserMode::OptionalMultiple || m_mode == PackageChooserMode::RequiredMultiple;

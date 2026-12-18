@@ -14,6 +14,7 @@
 #include "utils/NamedEnum.h"
 
 #include <QAbstractListModel>
+#include <QFont>
 #include <QIcon>
 #include <QObject>
 #include <QPixmap>
@@ -35,8 +36,22 @@ struct PackageItem
     /// @brief Unavailable under the "GTK only" choice (TulsiOS addition).
     /// See PackageListModel::setNotGtkOnlyAvailable().
     bool notGtkOnly = false;
-    /// @brief Currently available (see setNotGtkOnlyAvailable())
-    bool available = true;
+    /// @brief GTK-only guard state (TulsiOS addition): false while the
+    /// "GTK only" choice forbids this item. See setNotGtkOnlyAvailable().
+    bool gtkAvailable = true;
+    /// @brief Cache-availability state (TulsiOS addition): false while
+    /// this item's packages are not reachable in any configured cache.
+    /// See PackageListModel::setCacheAvailable().
+    bool cacheAvailable = true;
+    /// @brief Why the item is unavailable (tooltip), per guard.
+    QString gtkUnavailableReason;
+    QString cacheUnavailableReason;
+    /// @brief Optional per-item cache-unavailable reason from config
+    /// (*unavailable-reason*, with [lang] variants like *name*); when
+    /// set, it replaces the page's default cache-reason text.
+    Calamares::Locale::TranslatedString unavailableReasonText;
+    /// @brief Effectively available (both guards allow it)
+    bool isAvailable() const { return gtkAvailable && cacheAvailable; }
     QStringList packageNames;
     QVariantMap netinstallData;
 
@@ -76,6 +91,10 @@ struct PackageItem
      *    items with the same group name (checkable modes)
      *  - *not-gtk-only*: true marks the item unavailable when the
      *    TulsiOS "GTK only" toolkit choice is in effect
+     *  - *unavailable-reason* (and *[lang]* variants): tooltip shown
+     *    when the item is unavailable because its packages are not
+     *    reachable in any configured cache (see *availability* in
+     *    Config::setConfigurationMap())
      *  - *packages*: a list of package names
      */
     PackageItem( const QVariantMap& map );
@@ -143,8 +162,18 @@ public:
      * the guard the items stay tickable and are silently dropped at
      * install time instead.
      */
-    void setNotGtkOnlyAvailable( bool available );
+    void setNotGtkOnlyAvailable( bool available, const QString& reason = QString() );
     bool isAvailable( int row ) const;
+
+    /** @brief Mark one item cache-available or not (TulsiOS addition)
+     *
+     * Unavailable items are greyed out, struck through, cannot be
+     * checked, and carry @p reason as their tooltip (or the item's
+     * *unavailable-reason* config text when it has one). Re-allowing
+     * an item clears its checked state only if it was checked.
+     */
+    void setCacheAvailable( int row, bool available, const QString& reason = QString() );
+    bool isCacheAvailable( int row ) const;
 
     /// @brief Direct (non-abstract) access to package data
     const PackageItem& packageData( int r ) const { return m_packages[ r ]; }

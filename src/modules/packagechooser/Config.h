@@ -71,6 +71,11 @@ public:
 
     PackageChooserMode mode() const { return m_mode; }
     PackageListModel* model() const { return m_model; }
+    /** @brief Cache-availability probing (TulsiOS addition, see
+     * Config::setConfigurationMap()): narinfo base URLs, empty = off. */
+    QStringList availabilityCaches() const { return m_availabilityCaches; }
+    /** @brief Manifests subdir, relative to an XDG_DATA_DIRS entry. */
+    QString availabilityManifests() const { return m_availabilityManifests; }
     QModelIndex defaultSelectionIndex() const { return m_defaultModelIndex; }
 
     /** @brief Returns an "introductory package" which describes packagechooser
@@ -122,6 +127,8 @@ private:
      */
     std::optional< QString > m_packageChoice;
     Calamares::Locale::TranslatedString* m_stepName;  // As it appears in the sidebar
+    QStringList m_availabilityCaches;
+    QString m_availabilityManifests;
 };
 
 

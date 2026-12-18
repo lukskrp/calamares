@@ -116,6 +116,9 @@ PackageChooserViewStep::onActivate()
     // page is shown, so going back to the Toolkit/Desktop pages and
     // changing the choice is reflected here.
     m_widget->applyToolkitGuard();
+    // TulsiOS addition: re-probe cache availability (greying out extras
+    // whose packages no configured cache has right now).
+    m_widget->applyAvailabilityGuard();
     if ( !m_widget->hasSelection() )
     {
         m_widget->setSelection( m_config->defaultSelectionIndex() );
@@ -159,4 +162,6 @@ PackageChooserViewStep::hookupModel()
 
     m_widget->setModel( m_config->model() );
     m_widget->setIntroduction( m_config->introductionPackage() );
+    // TulsiOS addition: cache-availability probing config (empty = off).
+    m_widget->setAvailabilityConfig( m_config->availabilityCaches(), m_config->availabilityManifests() );
 }
