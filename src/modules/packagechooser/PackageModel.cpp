@@ -41,6 +41,31 @@ loadScreenshot( const QString& path )
     return QPixmap( branding->componentDirectory() + QStringLiteral( "/" ) + path );
 }
 
+/** @brief Load an item icon like loadScreenshot(), for data() DecorationRole
+ *
+ * TulsiOS addition: items may name an *icon* (e.g. a desktop-environment
+ * logo) that is shown next to the item name in the package list.
+ */
+static QIcon
+loadIcon( const QString& path )
+{
+    if ( path.isEmpty() )
+    {
+        return QIcon();
+    }
+    if ( QFileInfo::exists( path ) )
+    {
+        return QIcon( path );
+    }
+
+    const auto* branding = Calamares::Branding::instance();
+    if ( !branding )
+    {
+        return QIcon();
+    }
+    return QIcon( branding->componentDirectory() + QStringLiteral( "/" ) + path );
+}
+
 PackageItem::PackageItem() {}
 
 PackageItem::PackageItem( const QString& a_id, const QString& a_name, const QString& a_description )
@@ -66,6 +91,7 @@ PackageItem::PackageItem( const QVariantMap& item_map )
     , name( Calamares::Locale::TranslatedString( item_map, "name" ) )
     , description( Calamares::Locale::TranslatedString( item_map, "description" ) )
     , screenshot( loadScreenshot( Calamares::getString( item_map, "screenshot" ) ) )
+    , icon( loadIcon( Calamares::getString( item_map, "icon" ) ) )
     , packageNames( Calamares::getStringList( item_map, "packages" ) )
     , netinstallData( getSubMap( item_map, "netinstall" ) )
 {
@@ -190,6 +216,10 @@ PackageListModel::data( const QModelIndex& index, int role ) const
     else if ( role == IdRole )
     {
         return m_packages[ row ].id;
+    }
+    else if ( role == Qt::DecorationRole || role == IconRole )
+    {
+        return QVariant::fromValue( m_packages[ row ].icon );
     }
 
     return QVariant();

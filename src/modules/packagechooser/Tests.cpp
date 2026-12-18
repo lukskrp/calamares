@@ -87,3 +87,35 @@ PackageChooserTests::testAppData()
     QVERIFY( !p2.screenshot.isNull() );
 #endif
 }
+
+void
+PackageChooserTests::testItemIcon()
+{
+    // TulsiOS addition: an *icon* key loads an icon shown next to the
+    // item name (DecorationRole and IconRole).
+    QVariantMap m;
+    m.insert( "id", "example" );
+    m.insert( "name", "Example" );
+    m.insert( "icon", ":/images/calamares.png" );
+
+    PackageItem p( m );
+    QVERIFY( p.isValid() );
+    QVERIFY( !p.icon.isNull() );
+
+    PackageListModel model( nullptr );
+    model.addPackage( PackageItem( m ) );
+    QCOMPARE( model.packageCount(), 1 );
+    const QModelIndex idx = model.index( 0, 0 );
+    QVERIFY( !model.data( idx, PackageListModel::IconRole ).value< QIcon >().isNull() );
+    QVERIFY( !model.data( idx, Qt::DecorationRole ).value< QIcon >().isNull() );
+
+    // Without an *icon* key the decoration is empty, not a crash.
+    QVariantMap bare;
+    bare.insert( "id", "bare" );
+    bare.insert( "name", "Bare" );
+    PackageItem q( bare );
+    QVERIFY( q.icon.isNull() );
+    PackageListModel bareModel( nullptr );
+    bareModel.addPackage( PackageItem( bare ) );
+    QVERIFY( bareModel.data( bareModel.index( 0, 0 ), Qt::DecorationRole ).value< QIcon >().isNull() );
+}

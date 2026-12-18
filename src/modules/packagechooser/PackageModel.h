@@ -14,6 +14,7 @@
 #include "utils/NamedEnum.h"
 
 #include <QAbstractListModel>
+#include <QIcon>
 #include <QObject>
 #include <QPixmap>
 #include <QVector>
@@ -25,6 +26,7 @@ struct PackageItem
     Calamares::Locale::TranslatedString name;
     Calamares::Locale::TranslatedString description;
     QPixmap screenshot;
+    QIcon icon;
     QStringList packageNames;
     QVariantMap netinstallData;
 
@@ -57,6 +59,9 @@ struct PackageItem
      *  - *name* (and *name[lang]*): for the name and its translations
      *  - *description* (and *description[lang]*)
      *  - *screenshot*: a path to a screenshot for this package
+     *  - *icon*: a path to an icon for this package, shown next to its
+     *    name (a filesystem path, a QRC path, or relative to the
+     *    branding directory, like *screenshot*)
      *  - *packages*: a list of package names
      */
     PackageItem( const QVariantMap& map );
@@ -125,7 +130,8 @@ public:
         NameRole = Qt::DisplayRole,
         DescriptionRole = Qt::UserRole,
         ScreenshotRole,
-        IdRole
+        IdRole,
+        IconRole
     };
 
 private:
