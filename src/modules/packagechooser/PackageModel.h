@@ -99,6 +99,9 @@ using PackageList = QVector< PackageItem >;
 
 class PackageListModel : public QAbstractListModel
 {
+    // TulsiOS addition: upstream omitted Q_OBJECT; the checkable-mode
+    // page code needs qobject_cast< PackageListModel* >().
+    Q_OBJECT
 public:
     PackageListModel( PackageList&& items, QObject* parent );
     PackageListModel( QObject* parent );
