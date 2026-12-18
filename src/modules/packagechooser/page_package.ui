@@ -25,7 +25,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </property>
   <layout class="QHBoxLayout" name="horizontalLayout_2">
    <item>
-    <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,4">
+    <layout class="QHBoxLayout" name="horizontalLayout" stretch="2,3">
      <item>
       <widget class="QListView" name="products">
        <property name="sizePolicy">
