@@ -26,6 +26,7 @@ private Q_SLOTS:
     void testItemIcon();
     void testCheckableSelection();
     void testExclusiveAndAvailability();
+    void testPageBehaviour();
 };
 
 #endif

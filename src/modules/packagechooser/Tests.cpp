@@ -16,13 +16,17 @@
 #include "ItemAppStream.h"
 #endif
 #include "Config.h"
+#include "PackageChooserPage.h"
 #include "PackageModel.h"
 
 #include "utils/Logger.h"
 
+#include <QListView>
 #include <QtTest/QtTest>
 
-QTEST_GUILESS_MAIN( PackageChooserTests )
+// TulsiOS addition: QTEST_MAIN (not GUILESS) because testPageBehaviour()
+// constructs the real page widget.
+QTEST_MAIN( PackageChooserTests )
 
 PackageChooserTests::PackageChooserTests() {}
 
@@ -264,4 +268,79 @@ PackageChooserTests::testExclusiveAndAvailability()
     QVERIFY( model.flags( model.index( 0, 0 ) ) & Qt::ItemIsEnabled );
     QVERIFY( model.setChecked( 0, true ) );
     QCOMPARE( model.checkedPackageIds(), ( QStringList { "vlc", "gimp" } ) );
+}
+
+void
+PackageChooserTests::testPageBehaviour()
+{
+    // TulsiOS addition: the real page in a checkable mode -- keyboard
+    // toggles, exclusive groups through the page, and the GTK-only
+    // guard (a no-op without a JobQueue, as in this test).
+    auto makeItem = []( const QString& id, const QString& group, bool notGtkOnly ) {
+        QVariantMap m;
+        m.insert( "id", id );
+        m.insert( "name", id );
+        if ( !group.isEmpty() )
+        {
+            m.insert( "exclusive-group", group );
+        }
+        if ( notGtkOnly )
+        {
+            m.insert( "not-gtk-only", true );
+        }
+        return m;
+    };
+
+    PackageListModel model( nullptr );
+    model.setCheckable( true );
+    model.addPackage( PackageItem( makeItem( "vlc", "player", true ) ) );
+    model.addPackage( PackageItem( makeItem( "lunduke-video", "player", false ) ) );
+    model.addPackage( PackageItem( makeItem( "gimp", QString(), false ) ) );
+    model.addPackage( PackageItem( makeItem( "lutris", QString(), true ) ) );
+
+    PackageChooserPage page( PackageChooserMode::OptionalMultiple );
+    page.setModel( &model );
+    page.show();
+    auto* list = page.findChild< QListView* >( QStringLiteral( "products" ) );
+    QVERIFY( list );
+    list->setFocus();
+
+    // Without a JobQueue the guard must leave availability alone.
+    page.applyToolkitGuard();
+    QVERIFY( model.isAvailable( 0 ) );
+    QVERIFY( model.isAvailable( 3 ) );
+    QVERIFY( !page.hasSelection() );
+
+    // Space checks the focused item.
+    page.setSelection( model.index( 0, 0 ) );
+    QTest::keyClick( list, Qt::Key_Space );
+    QCOMPARE( page.selectedPackageIds(), QStringList { "vlc" } );
+    QVERIFY( page.hasSelection() );
+
+    // Move to Lunduke and Space: checks it and unchecks VLC (exclusive
+    // group). (Arrow-key navigation itself is Qt's; offscreen Qt does
+    // not move the current row on a synthetic Key_Down here.)
+    list->setCurrentIndex( model.index( 1, 0 ) );
+    QCoreApplication::processEvents();
+    QCOMPARE( list->currentIndex().row(), 1 );
+    QTest::keyClick( list, Qt::Key_Space );
+    QCOMPARE( page.selectedPackageIds(), QStringList { "lunduke-video" } );
+
+    // Space again unchecks: nothing selected (allowed in this mode).
+    QTest::keyClick( list, Qt::Key_Space );
+    QVERIFY( page.selectedPackageIds().isEmpty() );
+    QVERIFY( !page.hasSelection() );
+
+    // Unavailable items cannot be checked through the page either:
+    // setSelection() is guarded in the model, and the view refuses to
+    // make a disabled item current, so Space can never reach it.
+    model.setNotGtkOnlyAvailable( false );
+    QVERIFY( !model.isAvailable( 3 ) );
+    page.setSelection( model.index( 3, 0 ) );
+    QVERIFY( !model.isChecked( 3 ) );
+    list->setCurrentIndex( model.index( 3, 0 ) );
+    QCoreApplication::processEvents();
+    QVERIFY( list->currentIndex().row() != 3 );
+    QTest::keyClick( list, Qt::Key_Space );
+    QVERIFY( !model.isChecked( 3 ) );
 }
