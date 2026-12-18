@@ -29,6 +29,14 @@ struct PackageItem
     QIcon icon;
     /// @brief Checked state, only used in checkable (*Multiple) modes
     bool checked = false;
+    /// @brief Exclusive group name (TulsiOS addition); empty = independent.
+    /// Checking one item unchecks the other items in the same group.
+    QString exclusiveGroup;
+    /// @brief Unavailable under the "GTK only" choice (TulsiOS addition).
+    /// See PackageListModel::setNotGtkOnlyAvailable().
+    bool notGtkOnly = false;
+    /// @brief Currently available (see setNotGtkOnlyAvailable())
+    bool available = true;
     QStringList packageNames;
     QVariantMap netinstallData;
 
@@ -64,6 +72,10 @@ struct PackageItem
      *  - *icon*: a path to an icon for this package, shown next to its
      *    name (a filesystem path, a QRC path, or relative to the
      *    branding directory, like *screenshot*)
+     *  - *exclusive-group*: checking this item unchecks the other
+     *    items with the same group name (checkable modes)
+     *  - *not-gtk-only*: true marks the item unavailable when the
+     *    TulsiOS "GTK only" toolkit choice is in effect
      *  - *packages*: a list of package names
      */
     PackageItem( const QVariantMap& map );
@@ -118,6 +130,18 @@ public:
     bool hasCheckedSelection() const;
     /// @brief Ids of the checked items, in list order (empty ids skipped)
     QStringList checkedPackageIds() const;
+
+    /** @brief Allow or forbid the items tagged @c notGtkOnly
+     *
+     * TulsiOS addition: forbidding unchecks and disables (greyed out,
+     * not checkable) those items. The choice comes from another
+     * packagechooser page ("GTK only" on the Toolkit page), which the
+     * page applies from GlobalStorage when this page is shown; without
+     * the guard the items stay tickable and are silently dropped at
+     * install time instead.
+     */
+    void setNotGtkOnlyAvailable( bool available );
+    bool isAvailable( int row ) const;
 
     /// @brief Direct (non-abstract) access to package data
     const PackageItem& packageData( int r ) const { return m_packages[ r ]; }

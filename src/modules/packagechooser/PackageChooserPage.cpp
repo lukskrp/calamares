@@ -11,6 +11,8 @@
 
 #include "ui_page_package.h"
 
+#include "GlobalStorage.h"
+#include "JobQueue.h"
 #include "utils/Gui.h"
 #include "utils/Logger.h"
 #include "utils/Retranslator.h"
@@ -110,6 +112,31 @@ PackageChooserPage::setModel( QAbstractItemModel* model )
                  this,
                  [ this ]( const QModelIndex&, const QModelIndex& ) { updateLabels(); } );
     }
+}
+
+void
+PackageChooserPage::applyToolkitGuard()
+{
+    auto* listModel = packageModel();
+    if ( !listModel )
+    {
+        return;
+    }
+    const auto* jobQueue = Calamares::JobQueue::instance();
+    if ( !jobQueue )
+    {
+        return;
+    }
+    const auto* gs = jobQueue->globalStorage();
+    if ( !gs )
+    {
+        return;
+    }
+    const QString toolkit = gs->value( QStringLiteral( "packagechooser_toolkit" ) ).toString();
+    const QString desktop = gs->value( QStringLiteral( "packagechooser_packagechooser" ) ).toString();
+    const bool gtkOnly = toolkit == QStringLiteral( "one" ) && desktop != QStringLiteral( "kde" )
+        && desktop != QStringLiteral( "sonic" );
+    listModel->setNotGtkOnlyAvailable( !gtkOnly );
 }
 
 void

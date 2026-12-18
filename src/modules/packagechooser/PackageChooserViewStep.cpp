@@ -112,6 +112,10 @@ PackageChooserViewStep::isAtEnd() const
 void
 PackageChooserViewStep::onActivate()
 {
+    // TulsiOS addition: re-apply the "GTK only" guard every time the
+    // page is shown, so going back to the Toolkit/Desktop pages and
+    // changing the choice is reflected here.
+    m_widget->applyToolkitGuard();
     if ( !m_widget->hasSelection() )
     {
         m_widget->setSelection( m_config->defaultSelectionIndex() );

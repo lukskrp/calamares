@@ -34,6 +34,16 @@ public:
     void setIntroduction( const PackageItem& item );
     /// @brief Selects a listview item
     void setSelection( const QModelIndex& index );
+    /** @brief Applies the TulsiOS "GTK only" guard (see PackageListModel)
+     *
+     * Reads the Toolkit page's choice and the Desktop page's choice from
+     * GlobalStorage: with "GTK only" in effect, items tagged
+     * @c not-gtk-only are unavailable -- except on the Qt desktops
+     * (kde, sonic), where the choice changes nothing. Called by the
+     * view step every time this page is shown. Without a JobQueue
+     * (tests) it leaves availability alone.
+     */
+    void applyToolkitGuard();
     /// @brief Is anything selected?
     bool hasSelection() const;
     /** @brief Get the list of selected ids

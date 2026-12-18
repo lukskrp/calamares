@@ -199,3 +199,69 @@ PackageChooserTests::testCheckableSelection()
     QVERIFY( !singleConfig.model()->isCheckable() );
     QVERIFY( singleConfig.model()->checkedPackageIds().isEmpty() );
 }
+
+void
+PackageChooserTests::testExclusiveAndAvailability()
+{
+    // TulsiOS additions: exclusive groups (at most one checked) and
+    // not-gtk-only availability (greyed out + unchecked while off).
+    auto makeItem = []( const QString& id, bool player, bool notGtkOnly ) {
+        QVariantMap m;
+        m.insert( "id", id );
+        m.insert( "name", id.toUpper() );
+        if ( player )
+        {
+            m.insert( "exclusive-group", "player" );
+        }
+        if ( notGtkOnly )
+        {
+            m.insert( "not-gtk-only", true );
+        }
+        return m;
+    };
+
+    // Config keys land on the item.
+    PackageItem vlcItem( makeItem( "vlc", true, true ) );
+    QCOMPARE( vlcItem.exclusiveGroup, QStringLiteral( "player" ) );
+    QVERIFY( vlcItem.notGtkOnly );
+    QVERIFY( vlcItem.available );
+
+    PackageListModel model( nullptr );
+    model.setCheckable( true );
+    model.addPackage( PackageItem( makeItem( "vlc", true, true ) ) );
+    model.addPackage( PackageItem( makeItem( "lunduke-video", true, false ) ) );
+    model.addPackage( PackageItem( makeItem( "gimp", false, false ) ) );
+
+    QVERIFY( model.setChecked( 0, true ) );
+    QCOMPARE( model.checkedPackageIds(), QStringList { "vlc" } );
+    // Checking the other player unchecks VLC.
+    QVERIFY( model.setChecked( 1, true ) );
+    QVERIFY( !model.isChecked( 0 ) );
+    QCOMPARE( model.checkedPackageIds(), QStringList { "lunduke-video" } );
+    // Non-group items are independent.
+    QVERIFY( model.setChecked( 2, true ) );
+    QCOMPARE( model.checkedPackageIds(), ( QStringList { "lunduke-video", "gimp" } ) );
+
+    // Check VLC again (unchecks Lunduke), then forbid not-gtk-only items:
+    // VLC is unchecked and disabled, the rest is untouched.
+    QVERIFY( model.setChecked( 0, true ) );
+    model.setNotGtkOnlyAvailable( false );
+    QVERIFY( !model.isAvailable( 0 ) );
+    QVERIFY( model.isAvailable( 1 ) );
+    QVERIFY( model.isAvailable( 2 ) );
+    QVERIFY( !( model.flags( model.index( 0, 0 ) ) & Qt::ItemIsEnabled ) );
+    QVERIFY( model.flags( model.index( 2, 0 ) ) & Qt::ItemIsUserCheckable );
+    QVERIFY( !model.isChecked( 0 ) );
+    QCOMPARE( model.checkedPackageIds(), QStringList { "gimp" } );
+    // Unavailable items cannot be (re)checked.
+    QVERIFY( !model.setChecked( 0, true ) );
+    QCOMPARE( model.checkedPackageIds(), QStringList { "gimp" } );
+
+    // Allowing them again (e.g. back on the Toolkit page, or a Qt
+    // desktop) makes them checkable, exclusivity included.
+    model.setNotGtkOnlyAvailable( true );
+    QVERIFY( model.isAvailable( 0 ) );
+    QVERIFY( model.flags( model.index( 0, 0 ) ) & Qt::ItemIsEnabled );
+    QVERIFY( model.setChecked( 0, true ) );
+    QCOMPARE( model.checkedPackageIds(), ( QStringList { "vlc", "gimp" } ) );
+}

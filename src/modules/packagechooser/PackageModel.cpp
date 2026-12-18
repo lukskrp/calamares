@@ -92,6 +92,8 @@ PackageItem::PackageItem( const QVariantMap& item_map )
     , description( Calamares::Locale::TranslatedString( item_map, "description" ) )
     , screenshot( loadScreenshot( Calamares::getString( item_map, "screenshot" ) ) )
     , icon( loadIcon( Calamares::getString( item_map, "icon" ) ) )
+    , exclusiveGroup( Calamares::getString( item_map, "exclusive-group" ) )
+    , notGtkOnly( item_map.value( "not-gtk-only", false ).toBool() )
     , packageNames( Calamares::getStringList( item_map, "packages" ) )
     , netinstallData( getSubMap( item_map, "netinstall" ) )
 {
@@ -247,7 +249,11 @@ PackageListModel::flags( const QModelIndex& index ) const
         return Qt::NoItemFlags;
     }
     Qt::ItemFlags f = QAbstractListModel::flags( index );
-    if ( m_checkable )
+    if ( !m_packages[ index.row() ].available )
+    {
+        f &= ~Qt::ItemIsEnabled;
+    }
+    else if ( m_checkable )
     {
         f |= Qt::ItemIsUserCheckable;
     }
@@ -257,11 +263,28 @@ PackageListModel::flags( const QModelIndex& index ) const
 bool
 PackageListModel::setChecked( int row, bool checked )
 {
-    if ( row < 0 || row >= m_packages.count() || m_packages[ row ].checked == checked )
+    if ( row < 0 || row >= m_packages.count() )
     {
         return false;
     }
-    m_packages[ row ].checked = checked;
+    auto& item = m_packages[ row ];
+    if ( !item.available || item.checked == checked )
+    {
+        return false;
+    }
+    if ( checked && !item.exclusiveGroup.isEmpty() )
+    {
+        // TulsiOS addition: at most one checked item per exclusive group.
+        for ( int r = 0; r < m_packages.count(); ++r )
+        {
+            if ( r != row && m_packages[ r ].exclusiveGroup == item.exclusiveGroup && m_packages[ r ].checked )
+            {
+                m_packages[ r ].checked = false;
+                emit dataChanged( index( r, 0 ), index( r, 0 ), { Qt::CheckStateRole } );
+            }
+        }
+    }
+    item.checked = checked;
     emit dataChanged( index( row, 0 ), index( row, 0 ), { Qt::CheckStateRole } );
     return true;
 }
@@ -277,7 +300,7 @@ PackageListModel::hasCheckedSelection() const
 {
     for ( const auto& p : m_packages )
     {
-        if ( p.checked )
+        if ( p.checked && p.available )
         {
             return true;
         }
@@ -291,10 +314,35 @@ PackageListModel::checkedPackageIds() const
     QStringList ids;
     for ( const auto& p : m_packages )
     {
-        if ( p.checked && !p.id.isEmpty() )
+        if ( p.checked && p.available && !p.id.isEmpty() )
         {
             ids.append( p.id );
         }
     }
     return ids;
+}
+
+void
+PackageListModel::setNotGtkOnlyAvailable( bool available )
+{
+    for ( int r = 0; r < m_packages.count(); ++r )
+    {
+        auto& p = m_packages[ r ];
+        if ( !p.notGtkOnly || p.available == available )
+        {
+            continue;
+        }
+        p.available = available;
+        if ( !available )
+        {
+            p.checked = false;
+        }
+        emit dataChanged( index( r, 0 ), index( r, 0 ) );
+    }
+}
+
+bool
+PackageListModel::isAvailable( int row ) const
+{
+    return row >= 0 && row < m_packages.count() && m_packages[ row ].available;
 }
