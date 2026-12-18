@@ -15,6 +15,7 @@
 #ifdef HAVE_APPSTREAM_VERSION
 #include "ItemAppStream.h"
 #endif
+#include "Config.h"
 #include "PackageModel.h"
 
 #include "utils/Logger.h"
@@ -118,4 +119,83 @@ PackageChooserTests::testItemIcon()
     PackageListModel bareModel( nullptr );
     bareModel.addPackage( PackageItem( bare ) );
     QVERIFY( bareModel.data( bareModel.index( 0, 0 ), Qt::DecorationRole ).value< QIcon >().isNull() );
+}
+
+void
+PackageChooserTests::testCheckableSelection()
+{
+    // TulsiOS addition: in checkable (multiple) modes the selection is
+    // the checked set, toggled through Qt::CheckStateRole.
+    auto makeItem = []( const QString& id ) {
+        QVariantMap m;
+        m.insert( "id", id );
+        m.insert( "name", id.toUpper() );
+        return m;
+    };
+
+    PackageListModel model( nullptr );
+    model.setCheckable( true );
+    for ( const auto& id : QStringList { "a", "b", "c" } )
+    {
+        model.addPackage( PackageItem( makeItem( id ) ) );
+    }
+    QCOMPARE( model.packageCount(), 3 );
+    QVERIFY( model.flags( model.index( 0, 0 ) ) & Qt::ItemIsUserCheckable );
+    QCOMPARE( model.data( model.index( 0, 0 ), Qt::CheckStateRole ).toInt(), static_cast< int >( Qt::Unchecked ) );
+    QVERIFY( !model.hasCheckedSelection() );
+    QVERIFY( model.checkedPackageIds().isEmpty() );
+
+    // Toggle through setData(), as the view does for checkbox clicks.
+    QVERIFY( model.setData( model.index( 1, 0 ), QVariant::fromValue( static_cast< int >( Qt::Checked ) ),
+                            Qt::CheckStateRole ) );
+    QVERIFY( model.isChecked( 1 ) );
+    QCOMPARE( model.checkedPackageIds(), QStringList { "b" } );
+
+    QVERIFY( model.setChecked( 0, true ) );
+    QVERIFY( model.setChecked( 2, true ) );
+    QVERIFY( model.hasCheckedSelection() );
+    QCOMPARE( model.checkedPackageIds(), ( QStringList { "a", "b", "c" } ) );
+
+    QVERIFY( model.setChecked( 1, false ) );
+    QCOMPARE( model.checkedPackageIds(), ( QStringList { "a", "c" } ) );
+    QVERIFY( !model.setChecked( 1, false ) );
+
+    // Non-checkable models have no checkboxes and no check state.
+    PackageListModel plain( nullptr );
+    plain.addPackage( PackageItem( makeItem( "x" ) ) );
+    QVERIFY( !( plain.flags( plain.index( 0, 0 ) ) & Qt::ItemIsUserCheckable ) );
+    QVERIFY( plain.data( plain.index( 0, 0 ), Qt::CheckStateRole ).isNull() );
+
+    // Config: a multiple mode is checkable and a configured default
+    // starts checked; without a default, nothing is checked.
+    QVariantList items;
+    for ( const auto& id : QStringList { "a", "b" } )
+    {
+        items.append( makeItem( id ) );
+    }
+    QVariantMap conf;
+    conf.insert( "mode", "requiredmultiple" );
+    conf.insert( "default", "b" );
+    conf.insert( "items", items );
+    Config config( nullptr );
+    config.setConfigurationMap( conf );
+    QVERIFY( config.model()->isCheckable() );
+    QCOMPARE( config.model()->checkedPackageIds(), QStringList { "b" } );
+
+    QVariantMap noDefault = conf;
+    noDefault.insert( "mode", "optionalmultiple" );
+    noDefault.remove( "default" );
+    Config noneConfig( nullptr );
+    noneConfig.setConfigurationMap( noDefault );
+    QVERIFY( noneConfig.model()->isCheckable() );
+    QVERIFY( noneConfig.model()->checkedPackageIds().isEmpty() );
+
+    // Config: single modes stay non-checkable, default unselected here
+    // (the view selects it on activation, upstream behavior).
+    QVariantMap single = conf;
+    single.insert( "mode", "required" );
+    Config singleConfig( nullptr );
+    singleConfig.setConfigurationMap( single );
+    QVERIFY( !singleConfig.model()->isCheckable() );
+    QVERIFY( singleConfig.model()->checkedPackageIds().isEmpty() );
 }

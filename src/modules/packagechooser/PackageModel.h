@@ -27,6 +27,8 @@ struct PackageItem
     Calamares::Locale::TranslatedString description;
     QPixmap screenshot;
     QIcon icon;
+    /// @brief Checked state, only used in checkable (*Multiple) modes
+    bool checked = false;
     QStringList packageNames;
     QVariantMap netinstallData;
 
@@ -98,6 +100,24 @@ public:
 
     int rowCount( const QModelIndex& index ) const override;
     QVariant data( const QModelIndex& index, int role ) const override;
+    bool setData( const QModelIndex& index, const QVariant& value, int role ) override;
+    Qt::ItemFlags flags( const QModelIndex& index ) const override;
+
+    /** @brief Sets whether items carry checkboxes (multiple-choice modes)
+     *
+     * TulsiOS addition: in checkable mode the selection is the set of
+     * checked items, toggled visibly in the list, instead of upstream's
+     * ExtendedSelection (Ctrl-click), which looks like single-selection.
+     */
+    void setCheckable( bool checkable ) { m_checkable = checkable; }
+    bool isCheckable() const { return m_checkable; }
+    /// @brief Set the checked state of row @p row; returns true if it changed
+    bool setChecked( int row, bool checked );
+    bool isChecked( int row ) const;
+    /// @brief Is any (available) item checked?
+    bool hasCheckedSelection() const;
+    /// @brief Ids of the checked items, in list order (empty ids skipped)
+    QStringList checkedPackageIds() const;
 
     /// @brief Direct (non-abstract) access to package data
     const PackageItem& packageData( int r ) const { return m_packages[ r ]; }
@@ -136,6 +156,7 @@ public:
 
 private:
     PackageList m_packages;
+    bool m_checkable = false;
 };
 
 #endif

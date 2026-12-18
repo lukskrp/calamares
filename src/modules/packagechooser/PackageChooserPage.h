@@ -52,6 +52,14 @@ signals:
 private:
     Ui::PackageChooserPage* ui;
     PackageItem m_introduction;
+    PackageChooserMode m_mode;
+
+    /// @brief The list model as a PackageListModel, or nullptr
+    PackageListModel* packageModel() const;
+    bool isMultiple() const
+    {
+        return m_mode == PackageChooserMode::OptionalMultiple || m_mode == PackageChooserMode::RequiredMultiple;
+    }
 };
 
 #endif  // PACKAGECHOOSERPAGE_H

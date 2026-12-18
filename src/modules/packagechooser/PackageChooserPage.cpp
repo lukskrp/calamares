@@ -24,24 +24,21 @@ PackageChooserPage::PackageChooserPage( PackageChooserMode mode, QWidget* parent
                       QString(),
                       tr( "Package Selection" ),
                       tr( "Please pick a product from the list. The selected product will be installed." ) )
+    , m_mode( mode )
 {
     m_introduction.screenshot = QPixmap( QStringLiteral( ":/images/no-selection.png" ) );
 
     ui->setupUi( this );
     CALAMARES_RETRANSLATE( updateLabels(); );
 
-    switch ( mode )
-    {
-    case PackageChooserMode::Optional:
-        [[fallthrough]];
-    case PackageChooserMode::Required:
-        ui->products->setSelectionMode( QAbstractItemView::SingleSelection );
-        break;
-    case PackageChooserMode::OptionalMultiple:
-        [[fallthrough]];
-    case PackageChooserMode::RequiredMultiple:
-        ui->products->setSelectionMode( QAbstractItemView::ExtendedSelection );
-    }
+    // TulsiOS addition: the multiple modes are checkable (the model
+    // carries checkboxes, see PackageListModel::setCheckable()), so the
+    // list selection only moves the focus -- and with it the description
+    // pane -- in every mode. Upstream's ExtendedSelection for the
+    // multiple modes looks like single-selection (Ctrl-click to add
+    // more) and is undiscoverable with a mouse or the keyboard.
+    ui->products->setSelectionMode( QAbstractItemView::SingleSelection );
+    ui->products->setIconSize( QSize( 48, 48 ) );
 
     ui->products->setMinimumWidth( 10 * Calamares::defaultFontHeight() );
 }
@@ -88,6 +85,12 @@ PackageChooserPage::updateLabels()
     emit selectionChanged();
 }
 
+PackageListModel*
+PackageChooserPage::packageModel() const
+{
+    return qobject_cast< PackageListModel* >( ui->products->model() );
+}
+
 void
 PackageChooserPage::setModel( QAbstractItemModel* model )
 {
@@ -97,6 +100,16 @@ PackageChooserPage::setModel( QAbstractItemModel* model )
              &QItemSelectionModel::selectionChanged,
              this,
              &PackageChooserPage::updateLabels );
+    // TulsiOS addition: checkbox toggles in checkable modes do not change
+    // the list selection, so refresh the labels (and with them the
+    // Next-button state via selectionChanged()) on model changes too.
+    if ( auto* listModel = packageModel() )
+    {
+        connect( listModel,
+                 &QAbstractItemModel::dataChanged,
+                 this,
+                 [ this ]( const QModelIndex&, const QModelIndex& ) { updateLabels(); } );
+    }
 }
 
 void
@@ -104,6 +117,15 @@ PackageChooserPage::setSelection( const QModelIndex& index )
 {
     if ( index.isValid() )
     {
+        // TulsiOS addition: in checkable modes "selecting" (used for the
+        // configured default) means checking the item.
+        if ( isMultiple() )
+        {
+            if ( auto* listModel = packageModel() )
+            {
+                listModel->setChecked( index.row(), true );
+            }
+        }
         ui->products->selectionModel()->select( index, QItemSelectionModel::Select );
     }
     currentChanged( index );
@@ -112,7 +134,17 @@ PackageChooserPage::setSelection( const QModelIndex& index )
 bool
 PackageChooserPage::hasSelection() const
 {
-    return ui && ui->products && ui->products->selectionModel() && ui->products->selectionModel()->hasSelection();
+    if ( !( ui && ui->products ) )
+    {
+        return false;
+    }
+    // TulsiOS addition: in checkable modes the selection is the checked set.
+    if ( isMultiple() )
+    {
+        const auto* listModel = packageModel();
+        return listModel && listModel->hasCheckedSelection();
+    }
+    return ui->products->selectionModel() && ui->products->selectionModel()->hasSelection();
 }
 
 QStringList
@@ -121,6 +153,13 @@ PackageChooserPage::selectedPackageIds() const
     if ( !( ui && ui->products && ui->products->selectionModel() ) )
     {
         return QStringList();
+    }
+
+    // TulsiOS addition: in checkable modes, the checked ids (list order).
+    if ( isMultiple() )
+    {
+        const auto* listModel = packageModel();
+        return listModel ? listModel->checkedPackageIds() : QStringList();
     }
 
     const auto* model = ui->products->model();

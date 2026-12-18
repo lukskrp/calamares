@@ -338,6 +338,16 @@ Config::setConfigurationMap( const QVariantMap& configurationMap )
                 }
             }
         }
+
+        // TulsiOS addition: multiple modes are checkable; a configured
+        // default starts out checked (no default configured = none).
+        const bool multiple = ( m_mode == PackageChooserMode::OptionalMultiple
+                                || m_mode == PackageChooserMode::RequiredMultiple );
+        m_model->setCheckable( multiple );
+        if ( multiple && m_defaultModelIndex.isValid() )
+        {
+            m_model->setChecked( m_defaultModelIndex.row(), true );
+        }
     }
     else
     {

@@ -221,6 +221,80 @@ PackageListModel::data( const QModelIndex& index, int role ) const
     {
         return QVariant::fromValue( m_packages[ row ].icon );
     }
+    else if ( role == Qt::CheckStateRole )
+    {
+        return m_checkable ? QVariant( m_packages[ row ].checked ? Qt::Checked : Qt::Unchecked ) : QVariant();
+    }
 
     return QVariant();
+}
+
+bool
+PackageListModel::setData( const QModelIndex& index, const QVariant& value, int role )
+{
+    if ( !m_checkable || !index.isValid() || role != Qt::CheckStateRole )
+    {
+        return false;
+    }
+    return setChecked( index.row(), value.toInt() == static_cast< int >( Qt::Checked ) );
+}
+
+Qt::ItemFlags
+PackageListModel::flags( const QModelIndex& index ) const
+{
+    if ( !index.isValid() )
+    {
+        return Qt::NoItemFlags;
+    }
+    Qt::ItemFlags f = QAbstractListModel::flags( index );
+    if ( m_checkable )
+    {
+        f |= Qt::ItemIsUserCheckable;
+    }
+    return f;
+}
+
+bool
+PackageListModel::setChecked( int row, bool checked )
+{
+    if ( row < 0 || row >= m_packages.count() || m_packages[ row ].checked == checked )
+    {
+        return false;
+    }
+    m_packages[ row ].checked = checked;
+    emit dataChanged( index( row, 0 ), index( row, 0 ), { Qt::CheckStateRole } );
+    return true;
+}
+
+bool
+PackageListModel::isChecked( int row ) const
+{
+    return row >= 0 && row < m_packages.count() && m_packages[ row ].checked;
+}
+
+bool
+PackageListModel::hasCheckedSelection() const
+{
+    for ( const auto& p : m_packages )
+    {
+        if ( p.checked )
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+QStringList
+PackageListModel::checkedPackageIds() const
+{
+    QStringList ids;
+    for ( const auto& p : m_packages )
+    {
+        if ( p.checked && !p.id.isEmpty() )
+        {
+            ids.append( p.id );
+        }
+    }
+    return ids;
 }

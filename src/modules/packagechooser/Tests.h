@@ -24,6 +24,7 @@ private Q_SLOTS:
     void testBogus();
     void testAppData();
     void testItemIcon();
+    void testCheckableSelection();
 };
 
 #endif
