@@ -2946,6 +2946,16 @@ The installer will quit and all changes will be lost.</source>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>সুচীৰ পৰা পণ্য এটা বাচনি কৰক। বাচনি কৰা পণ্যটো ইনস্তল হ'ব।</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>&quot;কেৱল GTK&quot; ৰ সৈতে উপলব্ধ নহয়</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>এই মুহূৰ্তত পেকেজ কেশসমূহত উপলব্ধ নহয়</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

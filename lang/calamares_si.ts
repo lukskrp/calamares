@@ -2950,6 +2950,16 @@ The installer will quit and all changes will be lost.</source>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>කරුණාකර ලැයිස්තුවෙන් නිෂ්පාදනයක් තෝරන්න. තෝරාගත් නිෂ්පාදනය ස්ථාපනය කෙරේ.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>&quot;GTK පමණක්&quot; සමඟ ලබා ගත නොහැක</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>දැනට පැකේජ කෑෂ් තුළ නොමැත</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

@@ -2967,6 +2967,16 @@ Inštalátor sa ukončí a všetky zmeny budú stratené.</translation>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Prosím, vyberte produkt zo zoznamu. Vybraný produkt bude nainštalovaný.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Nie je dostupné s &quot;len GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Momentálne nie je k dispozícii v balíčkových cache</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

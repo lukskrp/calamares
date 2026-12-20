@@ -2935,6 +2935,16 @@ Trình cài đặt sẽ thoát và tất cả các thay đổi sẽ bị mất.<
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Vui lòng chọn một sản phẩm từ danh sách. Sản phẩm đã chọn sẽ được cài đặt.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Không khả dụng với &quot;chỉ GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Hiện không có sẵn trong bộ nhớ đệm gói</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

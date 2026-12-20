@@ -2950,6 +2950,16 @@ Il program di instalazion al jessarà e dutis lis modifichis a laran pierdudis.<
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Sielç un prodot de liste. Il prodot selezionât al vignarà instalât.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>No disponibil cun &quot;dome GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Par cumò nol è disponibil te cache dai pachets</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

@@ -2941,6 +2941,16 @@ The installer will quit and all changes will be lost.</source>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>请在列表中选一个产品。被选中的产品将会被安装。</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>选择&quot;仅 GTK&quot;时不可用</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>目前软件包缓存中不可用</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

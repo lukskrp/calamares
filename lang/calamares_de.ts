@@ -2950,6 +2950,16 @@ Dies wird das Installationsprogramm beenden und alle Änderungen gehen verloren.
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Bitte wählen Sie ein Produkt aus der Liste aus. Das ausgewählte Produkt wird installiert.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Nicht verfügbar mit &quot;nur GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Derzeit nicht in den Paket-Caches verfügbar</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

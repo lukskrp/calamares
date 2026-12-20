@@ -2936,6 +2936,16 @@ Instalasi dapat dilanjutkan, namun beberapa fitur akan dinonfungsikan.</translat
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Silakan pilih sebuah produk dari daftar. Produk yang dipilih akan diinstal.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Tidak tersedia dengan &quot;hanya GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Saat ini tidak tersedia di cache paket</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

@@ -2961,6 +2961,16 @@ The installer will quit and all changes will be lost.</source>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>נא לבחור במוצר מהרשימה. המוצר הנבחר יותקן.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>לא זמין עם &quot;GTK בלבד&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>לא זמין כרגע במטמוני החבילות</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

@@ -2950,6 +2950,16 @@ A telepítő ki fog lépni és minden változtatás elvész.</translation>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Válasszon egy terméket a listából. A kiválasztott termék telepítésre fog kerülni.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Nem érhető el &quot;csak GTK&quot; módban</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Jelenleg nem érhető el a csomag-gyorsítótárakban</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

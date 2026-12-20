@@ -2942,6 +2942,16 @@ Le installator claudera e tote le cambiamentos sera perdite.</translation>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation type="unfinished"/>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Non disponibile con &quot;solmente GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Non disponibile in le caches de pacchettos nunc</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

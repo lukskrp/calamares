@@ -2946,6 +2946,16 @@ Installationsprogrammet vil stoppe og alle ændringer vil gå tabt.</translation
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Vælg venligst et produkt fra listen. Det valgte produkt installeres.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Ikke tilgængelig med &quot;kun GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Ikke tilgængelig i pakkecachene lige nu</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

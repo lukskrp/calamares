@@ -2930,6 +2930,16 @@ The installer will quit and all changes will be lost.</source>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>เลือกผลิตภัณฑ์จากรายการ ผลิตภัณฑ์ที่เลือกไว้จะถูกติดตั้ง</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>ไม่พร้อมใช้งานกับ &quot;GTK เท่านั้น&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>ขณะนี้ไม่พร้อมใช้งานในแคชแพ็กเกจ</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

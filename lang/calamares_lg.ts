@@ -2963,6 +2963,16 @@ omusingi gwa sisitemu ya fayiro we gunaawangirwa.</translation>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Ky'olonda ku lukalala luno kijja okwongerwa ku sisitemu empya.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Tekiriwo ne &quot;GTK yokka&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Tekisangibwa mu package caches kaakano</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

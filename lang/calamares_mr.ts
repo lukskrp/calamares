@@ -2940,6 +2940,16 @@ The installer will quit and all changes will be lost.</source>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation type="unfinished"/>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>&quot;केवळ GTK&quot; सोबत उपलब्ध नाही</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>पॅकेज कॅशेमध्ये सध्या उपलब्ध नाही</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

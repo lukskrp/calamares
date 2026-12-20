@@ -2954,6 +2954,16 @@ El instalador terminará y se perderán todos los cambios.</translation>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation type="unfinished"/>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>No disponible con &quot;solo GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>No disponible en las cachés de paquetes en este momento</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

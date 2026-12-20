@@ -2950,6 +2950,16 @@ Uppsetningarforritið mun hætta og allar breytingar tapast.</translation>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Veldu hugbúnað úr listanum. Viðkomandi hugbúnaður verður settur inn.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Ekki fáanlegt með &quot;GTK eingöngu&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Ekki fáanlegt í pakkaskyndiminnum núna</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

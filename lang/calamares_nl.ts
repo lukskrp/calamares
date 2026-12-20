@@ -2946,6 +2946,16 @@ Het installatieprogramma zal afsluiten en alle wijzigingen zullen verloren gaan.
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Kies een product van de lijst. Het geselecteerde product zal worden geïnstalleerd.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Niet beschikbaar met &quot;alleen GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Momenteel niet beschikbaar in de pakketcaches</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

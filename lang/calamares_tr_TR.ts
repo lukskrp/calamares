@@ -2951,6 +2951,16 @@ Kurulum sürdürülebilir; ancak bazı özellikler devre dışı bırakılabilir
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Lütfen listeden bir ürün seçin. Seçili ürün kurulacak.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>&quot;Yalnızca GTK&quot; ile kullanılamaz</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Şu anda paket önbelleklerinde mevcut değil</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

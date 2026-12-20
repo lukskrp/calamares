@@ -2942,6 +2942,16 @@ L'instalador va colar y van perdese tolos cambeos.</translation>
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation type="unfinished"/>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>Nun ta disponible con &quot;namás GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>Nun ta disponible nos cachés de paquetes agora mesmo</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>

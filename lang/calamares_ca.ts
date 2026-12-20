@@ -2950,6 +2950,16 @@ per desplaçar-s'hi i useu els botons +/- per fer ampliar-lo o reduir-lo, o bé 
       <source>Please pick a product from the list. The selected product will be installed.</source>
       <translation>Si us plau, trieu un producte de la llista. S'instal·larà el producte seleccionat.</translation>
     </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="159"/>
+      <source>Not available with &quot;GTK only&quot;</source>
+      <translation>No disponible amb &quot;només GTK&quot;</translation>
+    </message>
+    <message>
+      <location filename="../src/modules/packagechooser/PackageChooserPage.cpp" line="325"/>
+      <source>Unavailable in the package caches right now</source>
+      <translation>No disponible ara mateix a la memòria cau de paquets</translation>
+    </message>
   </context>
   <context>
     <name>PackageModel</name>
